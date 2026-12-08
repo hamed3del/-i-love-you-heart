@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>I Love You — Heart</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        font-family: Arial, Helvetica, "Noto Sans", system-ui, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><path d='M16 28C8 21 3 16.5 3 10.8 3 6.9 6 4 9.6 4c2.7 0 5 1.5 6.4 3.8C17.4 5.5 19.7 4 22.4 4 26 4 29 6.9 29 10.8c0 5.7-5 10.2-13 17.2z' fill='%23ff4d94' stroke='%23ffd6de' stroke-width='1.6'/></svg>") 16 16, auto;
+      }
+
+      /* Tiny glowing hearts rain down the background, falling across
+         the whole screen and passing behind the main heart too. */
+      #bgHearts {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .stage {
+        position: relative;
+        z-index: 1;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px 10px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+
+      .heart-wrap {
+        width: min(98vw, 104dvh, 940px);
+        outline: none !important;
+        box-shadow: none;
+        background: transparent;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      .heart-wrap:focus, .heart-wrap:focus-visible, .heart-wrap:active {
+        outline: none !important;
+        box-shadow: none;
+        background: transparent;
+      }
+      .heart-wrap::selection, .heart-wrap svg::selection, .word::selection {
+        background: transparent;
+      }
+      .heart-wrap svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        pointer-events: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      .word {
+        font-family: Arial, Helvetica, "Noto Sans", system-ui, sans-serif;
+        font-weight: 700;
+      }
+
+      /* The small glowing pink arrow that flies through the finished
+         heart and disappears out the other side. Layered shadows keep
+         its polished edges crisp inside a soft romantic glow. */
+      #arrow {
+        filter:
+          drop-shadow(0 0 3px rgba(255, 214, 232, 0.9))
+          drop-shadow(0 0 10px rgba(255, 93, 162, 0.8))
+          drop-shadow(0 0 24px rgba(255, 45, 135, 0.45));
+      }
+      #arrow .halo { animation: haloPulse 1.8s ease-in-out infinite; }
+      @keyframes haloPulse {
+        0%, 100% { opacity: 0.22; }
+        50% { opacity: 0.45; }
+      }
+      #arrow .sparkle {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: twinkle 1.6s ease-in-out infinite;
+      }
+      #arrow .sparkle.s2 { animation-delay: 0.5s; }
+      #arrow .sparkle.s3 { animation-delay: 1s; }
+      @keyframes twinkle {
+        0%, 100% { opacity: 0.15; transform: scale(0.65); }
+        50% { opacity: 1; transform: scale(1.15); }
+      }
+
+      .replay {
+        position: fixed;
+        z-index: 2;
+        left: 50%;
+        bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%);
+        min-width: 44px;
+        min-height: 44px;
+        padding: 6px 14px;
+        border: none;
+        outline: none !important;
+        -webkit-tap-highlight-color: transparent;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.38);
+        font-family: inherit;
+        font-size: 22px;
+        line-height: 1;
+        transition: color 0.25s ease;
+        cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 32 32'><path d='M16 28C8 21 3 16.5 3 10.8 3 6.9 6 4 9.6 4c2.7 0 5 1.5 6.4 3.8C17.4 5.5 19.7 4 22.4 4 26 4 29 6.9 29 10.8c0 5.7-5 10.2-13 17.2z' fill='%23ff5da2' stroke='%23ffffff' stroke-width='1.8'/></svg>") 18 18, pointer;
+      }
+      .replay:hover, .replay:focus-visible { color: rgba(255, 255, 255, 0.85); }
+
+      @media (prefers-reduced-motion: reduce) {
+        .replay { transition: none; }
+        #arrow .halo, #arrow .sparkle { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="bgHearts" aria-hidden="true"></canvas>
+    <main class="stage" id="stage">
+      <div
+        class="heart-wrap"
+        id="heartWrap"
+        role="button"
+        tabindex="0"
+        aria-label="A heart formed entirely of the words I love you in many languages, with tiny glowing hearts falling in the background, including behind the main heart. A small glowing pink arrow flies through it diagonally, the letters of every word spread far apart across the whole heart, and the arrow disappears out the other side. Activate to form it again."
+      >
+        <!-- The viewBox carries a margin around the heart so the
+             whole-heart spread has room to open up without any word
+             being clipped at the edges. -->
+        <svg id="heartSvg" viewBox="-50 -40 1100 960" aria-hidden="true">
+          <defs>
+            <!-- Polished pink metal for the tapered shaft: bright along
+                 the top edge, deepening toward the underside. -->
+            <linearGradient id="shaftGrad" gradientUnits="userSpaceOnUse"
+                            x1="0" y1="-3" x2="0" y2="3">
+              <stop offset="0" stop-color="#fff0f6" />
+              <stop offset="0.3" stop-color="#ffb3d1" />
+              <stop offset="0.62" stop-color="#ff5da2" />
+              <stop offset="1" stop-color="#b31257" />
+            </linearGradient>
+            <!-- Two facets of the arrowhead, lit from above. -->
+            <linearGradient id="headTopGrad" gradientUnits="userSpaceOnUse"
+                            x1="272" y1="-20" x2="320" y2="0">
+              <stop offset="0" stop-color="#ff8fbf" />
+              <stop offset="0.55" stop-color="#ff5da2" />
+              <stop offset="1" stop-color="#ffe3ef" />
+            </linearGradient>
+            <linearGradient id="headBottomGrad" gradientUnits="userSpaceOnUse"
+                            x1="272" y1="20" x2="320" y2="0">
+              <stop offset="0" stop-color="#8f0f45" />
+              <stop offset="0.6" stop-color="#e91e7f" />
+              <stop offset="1" stop-color="#ff7ab3" />
+            </linearGradient>
+            <!-- Layered feather vanes, lighter on top. -->
+            <linearGradient id="featherTopGrad" gradientUnits="userSpaceOnUse"
+                            x1="4" y1="-28" x2="78" y2="-2">
+              <stop offset="0" stop-color="#ffd6e8" />
+              <stop offset="0.5" stop-color="#ff7ab3" />
+              <stop offset="1" stop-color="#e91e7f" />
+            </linearGradient>
+            <linearGradient id="featherBottomGrad" gradientUnits="userSpaceOnUse"
+                            x1="4" y1="28" x2="78" y2="2">
+              <stop offset="0" stop-color="#ff8fbf" />
+              <stop offset="0.55" stop-color="#ff2d87" />
+              <stop offset="1" stop-color="#a4134f" />
+            </linearGradient>
+            <!-- Rose-gold collars and bindings. -->
+            <linearGradient id="roseGoldGrad" gradientUnits="userSpaceOnUse"
+                            x1="0" y1="-5" x2="0" y2="5">
+              <stop offset="0" stop-color="#fff3d6" />
+              <stop offset="0.35" stop-color="#f2b8c6" />
+              <stop offset="0.7" stop-color="#d66a8a" />
+              <stop offset="1" stop-color="#7c2d4e" />
+            </linearGradient>
+            <linearGradient id="trailGrad" gradientUnits="userSpaceOnUse"
+                            x1="-195" y1="0" x2="4" y2="0">
+              <stop offset="0" stop-color="#ff5da2" stop-opacity="0" />
+              <stop offset="0.65" stop-color="#ff5da2" stop-opacity="0.35" />
+              <stop offset="1" stop-color="#ffb3d1" stop-opacity="0.9" />
+            </linearGradient>
+          </defs>
+          <g id="words"></g>
+          <g id="letters" opacity="0"></g>
+          <g id="bursts"></g>
+          <!-- Cupid's arrow, small and finely finished: drawn along
+               local +x with the tail at the origin and the tip 320
+               units ahead, then rotated onto its diagonal path from
+               the top-right down to the bottom-left by script. Layered
+               feather vanes with barbs, a tapered polished shaft with
+               rose-gold collars, and a faceted arrowhead with a tiny
+               heart gem at its base. It flies clean through the heart
+               and fades away once it reaches the far side. -->
+          <g id="arrow" opacity="0">
+            <!-- Motion trail and fine speed streaks. -->
+            <line id="trail" x1="-195" y1="0" x2="2" y2="0"
+                  stroke="url(#trailGrad)" stroke-width="3.5" stroke-linecap="round" opacity="0" />
+            <line x1="-128" y1="-9" x2="-20" y2="-9"
+                  stroke="url(#trailGrad)" stroke-width="1.6" stroke-linecap="round" opacity="0.5" />
+            <line x1="-102" y1="10" x2="-28" y2="10"
+                  stroke="url(#trailGrad)" stroke-width="1.4" stroke-linecap="round" opacity="0.4" />
+            <line class="halo" x1="16" y1="0" x2="292" y2="0"
+                  stroke="#ff2d87" stroke-width="13" stroke-linecap="round" opacity="0.3" />
+
+            <!-- Feather fletching: a darker rear vane behind a lighter
+                 front vane on each side, each with a central rachis
+                 and fine barbs. -->
+            <path d="M2 -25 C22 -32 50 -28 78 -8 C58 -11 38 -9 19 -3 C11 -9 5 -16 2 -25 Z"
+                  fill="#8f0f45" opacity="0.9" />
+            <path d="M2 25 C22 32 50 28 78 8 C58 11 38 9 19 3 C11 9 5 16 2 25 Z"
+                  fill="#6d0b35" opacity="0.9" />
+            <path d="M8 -22 C27 -29 52 -25 76 -7 C56 -10 36 -8 20 -2 C14 -8 10 -15 8 -22 Z"
+                  fill="url(#featherTopGrad)" stroke="#ffe3ef" stroke-width="1"
+                  stroke-linejoin="round" />
+            <path d="M8 22 C27 29 52 25 76 7 C56 10 36 8 20 2 C14 8 10 15 8 22 Z"
+                  fill="url(#featherBottomGrad)" stroke="#ffb3d1" stroke-width="1"
+                  stroke-linejoin="round" />
+            <g fill="none" stroke="#ffe3ef" stroke-linecap="round">
+              <path d="M13 -19 C33 -20 55 -15 73 -7" stroke-width="1.4" opacity="0.85" />
+              <path d="M13 19 C33 20 55 15 73 7" stroke-width="1.4" opacity="0.7" />
+              <g stroke-width="1" opacity="0.55">
+                <path d="M25 -19.5 L19 -25.5" />
+                <path d="M37 -18 L31 -24.5" />
+                <path d="M49 -15.5 L44 -22" />
+                <path d="M61 -11.5 L57 -18" />
+                <path d="M25 19.5 L19 25.5" />
+                <path d="M37 18 L31 24.5" />
+                <path d="M49 15.5 L44 22" />
+                <path d="M61 11.5 L57 18" />
+              </g>
+            </g>
+
+            <!-- Tapered polished shaft with a bright top edge and a
+                 shaded underside. -->
+            <path d="M8 -2.7 L270 -1.7 L270 1.7 L8 2.7 Z"
+                  fill="url(#shaftGrad)" stroke="rgba(255,227,239,0.65)"
+                  stroke-width="0.6" stroke-linejoin="round" />
+            <line x1="20" y1="-1.15" x2="262" y2="-0.95"
+                  stroke="#fff0f6" stroke-width="1.1" stroke-linecap="round" opacity="0.9" />
+            <line x1="20" y1="1.5" x2="262" y2="1.15"
+                  stroke="#7c0d3c" stroke-width="0.9" stroke-linecap="round" opacity="0.45" />
+
+            <!-- Notched nock at the tail. -->
+            <path d="M3 -4.2 L15 -2.7 L15 2.7 L3 4.2 L7.5 0 Z"
+                  fill="url(#roseGoldGrad)" stroke="#ffe3ef" stroke-width="0.8"
+                  stroke-linejoin="round" />
+
+            <!-- Rose-gold bindings where the feathers meet the shaft,
+                 and a collar just behind the head. -->
+            <g fill="url(#roseGoldGrad)" stroke="#ffe3ef" stroke-width="0.7">
+              <rect x="66" y="-4.4" width="6.5" height="8.8" rx="2" />
+              <rect x="252" y="-4.6" width="8" height="9.2" rx="2.2" />
+            </g>
+            <g stroke="#7c2d4e" stroke-width="0.8" opacity="0.65">
+              <line x1="69.2" y1="-4" x2="69.2" y2="4" />
+              <line x1="255" y1="-4.2" x2="255" y2="4.2" />
+              <line x1="257.6" y1="-4.2" x2="257.6" y2="4.2" />
+            </g>
+
+            <!-- Faceted arrowhead: swept barbs, a lit upper facet, a
+                 shaded lower facet, and a central ridge running to
+                 the point. -->
+            <path d="M320 0 C302 -6 288 -13 273 -20 C277.5 -12 278 -6 276 0 Z"
+                  fill="url(#headTopGrad)" stroke="#ffe3ef" stroke-width="1"
+                  stroke-linejoin="round" />
+            <path d="M320 0 C302 6 288 13 273 20 C277.5 12 278 6 276 0 Z"
+                  fill="url(#headBottomGrad)" stroke="#ffb3d1" stroke-width="1"
+                  stroke-linejoin="round" />
+            <path d="M291 -9.5 C300 -6.5 308 -3.5 315 -1"
+                  fill="none" stroke="#fff0f6" stroke-width="1.1"
+                  stroke-linecap="round" opacity="0.75" />
+            <path d="M291 9.5 C300 6.5 308 3.5 315 1"
+                  fill="none" stroke="#5c082a" stroke-width="1"
+                  stroke-linecap="round" opacity="0.4" />
+            <line x1="277" y1="0" x2="316" y2="0"
+                  stroke="#ffe3ef" stroke-width="1.2" stroke-linecap="round" opacity="0.85" />
+            <circle class="halo" cx="314" cy="0" r="7" fill="#ffd6e8" opacity="0.35" />
+
+            <!-- Tiny heart gem set into the base of the head. -->
+            <path d="M282 4.6 C277.2 0.8 275.4 -1.8 277.6 -4.2 C279.3 -6 282 -5.2 282 -2.9 C282 -5.2 284.7 -6 286.4 -4.2 C288.6 -1.8 286.8 0.8 282 4.6 Z"
+                  fill="#fff0f6" stroke="#ff2d87" stroke-width="0.9"
+                  stroke-linejoin="round" />
+            <circle cx="279.6" cy="-3" r="1" fill="#ffffff" opacity="0.95" />
+
+            <!-- Sparkles drifting off the shaft. -->
+            <g transform="translate(118 -18)"><path class="sparkle" fill="#ffd6e8"
+              d="M0 -7.5 L1.9 -1.9 L7.5 0 L1.9 1.9 L0 7.5 L-1.9 1.9 L-7.5 0 L-1.9 -1.9 Z" /></g>
+            <g transform="translate(198 16)"><path class="sparkle s2" fill="#ffd6e8"
+              d="M0 -6 L1.5 -1.5 L6 0 L1.5 1.5 L0 6 L-1.5 1.5 L-6 0 L-1.5 -1.5 Z" /></g>
+            <g transform="translate(242 -14)"><path class="sparkle s3" fill="#fff0f6"
+              d="M0 -4.5 L1.1 -1.1 L4.5 0 L1.1 1.1 L0 4.5 L-1.1 1.1 L-4.5 0 L-1.1 -1.1 Z" /></g>
+          </g>
+        </svg>
+      </div>
+    </main>
+    <button class="replay" id="replayBtn" type="button" aria-label="Form the heart again">&#8635;</button>
+
+    <script>
+      (function () {
+        "use strict";
+        var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        var PHRASES = [
+          "I love you", "أحبك", "Je t'aime", "Te amo", "Ti amo", "Eu te amo",
+          "Ich liebe dich", "Ik hou van je", "Я тебя люблю", "Я тебе кохаю",
+          "Kocham cię", "Miluji tě", "Ľúbim ťa", "Szeretlek", "Te iubesc",
+          "Обичам те", "Волим те", "Volim te", "Ljubim te", "Те сакам",
+          "Σ' αγαπώ", "Seni seviyorum", "دوستت دارم", "مجھے تم سے محبت ہے",
+          "मुझे तुमसे प्यार है", "আমি তোমাকে ভালোবাসি", "நான் உன்னை காதலிக்கிறேன்",
+          "నేను నిన్ను ప్రేమిస్తున్నాను", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ",
+          "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "माझं तुझ्यावर प्रेम आहे", "હું તને પ્રેમ કરું છું",
+          "ਮੈਂ ਤੁਹਾਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "म तिमीलाई माया गर्छु", "මම ඔයාට ආදරෙයි",
+          "ฉันรักคุณ", "Anh yêu em", "Aku cinta kamu", "Saya cinta awak",
+          "Mahal kita", "我爱你", "我愛你", "愛してる", "사랑해요",
+          "Би чамд хайртай", "ខ្ញុំស្រឡាញ់អ្នក", "ຂ້ອຍຮັກເຈົ້າ", "မင်းကိုချစ်တယ်",
+          "אני אוהב אותך", "איך האָב דיך ליב", "Ես քեզ սիրում եմ", "მიყვარხარ",
+          "Səni sevirəm", "Мен сені сүйемін", "Men seni sevaman", "Мен сени сүйөм",
+          "Ман туро дӯст медорам", "زه له تا سره مینه لرم", "خۆشم دەوێیت",
+          "Nakupenda", "Mo nífẹ̀ẹ́ rẹ", "A hụrụ m gị n'anya", "Ina son ka",
+          "Ngiyakuthanda", "Ndiyakuthanda", "እወድሻለሁ", "Waan ku jeclahay",
+          "Tiako ianao", "Rakastan sinua", "Jag älskar dig", "Jeg elsker deg",
+          "Jeg elsker dig", "Ég elska þig", "Tá grá agam duit", "Rwy'n dy garu di",
+          "Tha gaol agam ort", "Maite zaitut", "T'estimo", "Quérote",
+          "Të dua", "Aš tave myliu", "Es tevi mīlu", "Ma armastan sind",
+          "Mi amas vin", "Aloha wau iā ʻoe", "Aroha ana ahau ki a koe",
+          "Ou te alofa ia te oe", "Munakuyki", "Rohayhu", "Nimitztlazohtla",
+          "Ek is lief vir jou", "Minä rakastan sinua", "Dw i'n dy garu di"
+        ];
+
+        var heartWrap = document.getElementById("heartWrap");
+        var wordsG = document.getElementById("words");
+        var lettersG = document.getElementById("letters");
+        var arrowG = document.getElementById("arrow");
+        var trailEl = document.getElementById("trail");
+        var burstsG = document.getElementById("bursts");
+        var SVGNS = "http://www.w3.org/2000/svg";
+
+        /* The arrow's diagonal: it flies from the top-right down to the
+           bottom-left through the heart's center (500, 415), tilted
+           36 degrees below horizontal. U is its direction of travel,
+           N the perpendicular the letters part along. Positions on the
+           path are measured as s, the signed distance from the center:
+           the small arrow's tip starts at s = -700, just off the
+           top-right corner, streaks through the heart, and finishes
+           at s = 780, past the bottom-left edge. The moment the tip
+           reaches the far side of the heart it starts fading, so by
+           the end of the flight the whole arrow has disappeared. */
+        var UX = -0.809, UY = 0.5878;
+        var NX = 0.5878, NY = 0.809;
+        var ARROW_LEN = 320;
+        var TIP_START_S = -700, TIP_END_S = 780;
+        var ARROW_ANGLE = Math.atan2(UY, UX) * 180 / Math.PI;
+
+        function placeArrow(tipS) {
+          var tailS = tipS - ARROW_LEN;
+          var tx = 500 + UX * tailS, ty = 415 + UY * tailS;
+          arrowG.setAttribute("transform",
+            "translate(" + tx.toFixed(1) + " " + ty.toFixed(1) +
+            ") rotate(" + ARROW_ANGLE.toFixed(2) + ")");
+        }
+
+        var HEART_D = "M500 852 C210 660 58 500 58 318 C58 160 176 58 326 58 C424 58 484 112 500 176 C516 112 576 58 674 58 C824 58 942 160 942 318 C942 500 790 660 500 852 Z";
+        var heartPath = new Path2D(HEART_D);
+        var measureCtx = document.createElement("canvas").getContext("2d");
+        var FONT = "Arial, Helvetica, 'Noto Sans', sans-serif";
+
+        /* Where the arrow's line crosses the heart's edge on the way in
+           (top-right) and out (bottom-left), so a ring of light can
+           burst at each crossing as the tip passes through. */
+        var CROSS_S = (function () {
+          var first = null, last = null;
+          for (var s = TIP_START_S; s <= TIP_END_S; s += 4) {
+            if (measureCtx.isPointInPath(heartPath, 500 + UX * s, 415 + UY * s)) {
+              if (first === null) first = s;
+              last = s;
+            }
+          }
+          return [first, last];
+        })();
+        var burstRings = CROSS_S.map(function (s) {
+          var ring = document.createElementNS(SVGNS, "circle");
+          ring.setAttribute("cx", (500 + UX * s).toFixed(1));
+          ring.setAttribute("cy", (415 + UY * s).toFixed(1));
+          ring.setAttribute("r", "6");
+          ring.setAttribute("fill", "none");
+          ring.setAttribute("stroke", "#ff8fbf");
+          ring.setAttribute("stroke-width", "3");
+          ring.setAttribute("opacity", "0");
+          burstsG.appendChild(ring);
+          return ring;
+        });
+
+        function shuffled(list) {
+          var a = list.slice();
+          for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        }
+
+        /* Horizontal slices of the heart at a given height. Near the top
+           this returns two runs (the two lobes); lower down, one run.
+           Filling every run edge to edge is what makes the silhouette
+           read as a complete heart. */
+        function runsAt(y) {
+          var runs = [];
+          var start = null;
+          for (var x = 36; x <= 964; x += 4) {
+            var inside = measureCtx.isPointInPath(heartPath, x, y);
+            if (inside && start === null) start = x;
+            if (!inside && start !== null) { runs.push([start, x - 4]); start = null; }
+          }
+          if (start !== null) runs.push([start, 964]);
+          return runs.filter(function (r) { return r[1] - r[0] >= 52; });
+        }
+
+        var widthCache = {};
+        function widthAt20(text) {
+          if (!(text in widthCache)) {
+            measureCtx.font = "700 20px " + FONT;
+            widthCache[text] = measureCtx.measureText(text).width;
+          }
+          return widthCache[text];
+        }
+
+        /* Split into grapheme clusters so each letter is typed whole,
+           including accented and non-Latin scripts. */
+        var segmenter = (window.Intl && Intl.Segmenter)
+          ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+        function segment(text) {
+          if (segmenter) {
+            return Array.from(segmenter.segment(text), function (s) { return s.segment; });
+          }
+          return Array.from(text);
+        }
+
+        var RTL = /[\u0590-\u08FF]/;
+
+        /* Every word is a different shade of pink: the hue stays in the
+           pink band while lightness cycles, so neighboring words read as
+           distinct pinks, all bright enough to stand out on black. */
+        var PINKS = [
+          "hsl(330, 100%, 62%)", "hsl(340, 100%, 72%)",
+          "hsl(322, 95%, 58%)", "hsl(348, 100%, 78%)",
+          "hsl(335, 100%, 68%)", "hsl(318, 90%, 66%)",
+          "hsl(344, 95%, 64%)", "hsl(328, 100%, 76%)"
+        ];
+        function colorForWord(index) {
+          return PINKS[index % PINKS.length];
+        }
+
+        function buildWords() {
+          while (wordsG.firstChild) wordsG.removeChild(wordsG.firstChild);
+          while (lettersG.firstChild) lettersG.removeChild(lettersG.firstChild);
+          var pool = shuffled(PHRASES);
+
+          /* Pick the phrase whose natural width best matches the space
+             left in the row, so words reach both edges of the heart
+             instead of stopping short and leaving the shape incomplete. */
+          function takePhrase(desired) {
+            if (!pool.length) pool = shuffled(PHRASES);
+            var best = 0, bestScore = Infinity;
+            for (var i = 0; i < pool.length; i++) {
+              var size = 20 * desired / widthAt20(pool[i]);
+              var score = Math.abs(Math.log(size / 20.5));
+              if (size < 13.5 || size > 26) score += 2;
+              if (score < bestScore) { bestScore = score; best = i; }
+            }
+            return pool.splice(best, 1)[0];
+          }
+
+          var placed = [];
+
+          function fillRun(left, right, y) {
+            var x = left + 3;
+            var end = right - 3;
+            var guard = 0;
+            while (end - x >= 48 && guard++ < 40) {
+              var remaining = end - x;
+              var desired = remaining <= 205 ? remaining : 115 + Math.random() * 105;
+              if (remaining - desired - 10 < 58 && remaining > 205) {
+                desired = (remaining - 10) / 2;
+              }
+              var text = takePhrase(desired);
+              var w20 = widthAt20(text);
+              var size = Math.min(24.5, Math.max(14, 20 * desired / w20));
+              var w = w20 * size / 20;
+              if (w > remaining) { size *= remaining / w; w = remaining; }
+              /* stretch to the edge rather than leave a stub gap */
+              var leftover = remaining - w;
+              if (leftover > 0 && leftover < 58) {
+                var stretched = size * remaining / w;
+                if (stretched <= 26.5) { size = stretched; w = remaining; }
+              }
+
+              var rtl = RTL.test(text);
+              var el = document.createElementNS(SVGNS, "text");
+              if (rtl) {
+                /* anchor at the right edge so the phrase is typed
+                   right-to-left, the way it is written */
+                el.setAttribute("x", (x + w).toFixed(1));
+                el.setAttribute("text-anchor", "end");
+              } else {
+                el.setAttribute("x", x.toFixed(1));
+              }
+              el.setAttribute("y", y.toFixed(1));
+              el.setAttribute("font-size", size.toFixed(1));
+              el.setAttribute("class", "word");
+              el.textContent = "";
+              wordsG.appendChild(el);
+
+              /* One element per letter, hidden until the arrow
+                 arrives: the phrase types and sits as a whole word,
+                 then swaps to its individual letters so the letters
+                 themselves — not the word as a block — can spread
+                 far apart. Letter positions are measured from the
+                 shaped phrase, so the swap lands exactly where the
+                 word was. */
+              var parts = segment(text);
+              measureCtx.font = "700 " + size + "px " + FONT;
+              var prefixW = [0];
+              for (var pi = 0; pi < parts.length; pi++) {
+                prefixW.push(measureCtx.measureText(
+                  parts.slice(0, pi + 1).join("")).width);
+              }
+              var fit = prefixW[parts.length] > 0
+                ? w / prefixW[parts.length] : 1;
+              var letters = [];
+              for (var li = 0; li < parts.length; li++) {
+                if (!parts[li].trim()) continue;
+                var segW = (prefixW[li + 1] - prefixW[li]) * fit;
+                var letterX = rtl
+                  ? x + w - prefixW[li + 1] * fit
+                  : x + prefixW[li] * fit;
+                var letterEl = document.createElementNS(SVGNS, "text");
+                letterEl.setAttribute("x", letterX.toFixed(1));
+                letterEl.setAttribute("y", y.toFixed(1));
+                letterEl.setAttribute("font-size", size.toFixed(1));
+                letterEl.setAttribute("class", "word");
+                letterEl.textContent = parts[li];
+                lettersG.appendChild(letterEl);
+                letters.push({
+                  el: letterEl,
+                  cx: letterX + segW / 2, cy: y - 7,
+                  /* offset from the phrase center: scaling this out
+                     is what pulls neighboring letters apart */
+                  dxPhrase: letterX + segW / 2 - (x + w / 2),
+                  /* spring state for the spreading motion */
+                  px: 0, py: 0, vx: 0, vy: 0, rot: 0, vrot: 0
+                });
+              }
+              placed.push({
+                el: el, text: text, parts: parts, shown: -1,
+                letters: letters,
+                x: x, y: y, cx: x + w / 2, cy: y - 7, w: w,
+                right: x + w / 2 >= 500
+              });
+              x += w + 10;
+            }
+          }
+
+          for (var y = 86; y <= 842; y += 29) {
+            var runs = runsAt(y - 7);
+            for (var r = 0; r < runs.length; r++) fillRun(runs[r][0], runs[r][1], y);
+          }
+          /* Writing order, one side at a time: the whole right half is
+             written first, from the top down to the bottom tip, and only
+             then does the left half start, from the bottom back up to
+             the top. The two sides never appear together. Within a row
+             the outermost word goes first. Pink shades are assigned in
+             that same order. */
+          placed.sort(function (a, b) {
+            if (a.right !== b.right) return a.right ? -1 : 1;
+            return a.right
+              ? (a.y - b.y) || (b.x - a.x)
+              : (b.y - a.y) || (a.x - b.x);
+          });
+          placed.forEach(function (item, i) {
+            var color = colorForWord(i);
+            item.el.setAttribute("fill", color);
+            item.letters.forEach(function (letter) {
+              letter.el.setAttribute("fill", color);
+            });
+          });
+
+          /* How each letter responds when the arrow passes. Every
+             letter in the whole heart spreads — not the word as a
+             block: each letter is pushed away from the arrow's line,
+             drifted out from the heart's center so the whole shape
+             opens up to fill the frame, and pulled away from its
+             phrase's center, which is what widens the gap between
+             neighboring letters inside every word. The gaussian marks
+             the letters right on the arrow's path, which get the
+             extra bow-wave shove and tilt as the tip goes by. */
+          placed.forEach(function (item) {
+            item.letters.forEach(function (letter) {
+              var dx = letter.cx - 500, dy = letter.cy - 415;
+              letter.s = dx * UX + dy * UY;
+              var d = dx * NX + dy * NY;
+              letter.gauss = Math.exp(-(d * d) / (2 * 72 * 72));
+              letter.sign = d < 0 ? -1 : 1;
+              letter.push = 18 + 0.03 * Math.abs(d);
+              letter.radX = dx * 0.09;
+              letter.radY = dy * 0.11;
+              letter.spreadX = letter.dxPhrase * 0.85;
+            });
+          });
+          return placed;
+        }
+
+        /* Type every phrase letter by letter in two sequential phases:
+           the right half from the top down, then the left half from
+           the bottom up. The left side does not start until the last
+           right-side word has finished typing, so the two sides never
+           appear at the same time. Each phase gets a share of the
+           5 seconds proportional to its word count, each word takes
+           the same time to type, and the very last word (top of the
+           left side) finishes right at 5s.
+
+           Then, after a short beat with the heart complete, the small
+           glowing pink arrow streaks in from the top-right, flies
+           diagonally through the heart, and disappears once it reaches
+           the other side. As it enters, the letters themselves spread
+           far apart across the whole heart — every letter, not just
+           the ones in the middle, and not the words as blocks: each
+           letter starts easing away from its neighbors just before
+           the tip arrives, gets an extra push and a slight tug along
+           the arrow's path as it passes, then settles with a soft
+           spring overshoot into a wide-spread final arrangement. */
+        var TOTAL_MS = 5000;
+        var WORD_MS = 640;
+        var ARROW_DELAY_MS = 380;
+        var ARROW_MS = 1650;
+        var SETTLE_MS = 1750;
+        var rafId = null;
+
+        function smooth01(x) {
+          x = Math.min(1, Math.max(0, x));
+          return x * x * (3 - 2 * x);
+        }
+
+        /* Where a letter wants to be for a given tip position: a
+           lasting spread that switches on as the tip passes the
+           letter's position along the path — every letter, wherever
+           it sits in the heart, ends up pushed away from the arrow's
+           line, drifted out from the center, and pulled away from
+           its phrase's center so the gaps between letters open wide
+           — plus a transient bow wave (extra push, forward tug,
+           extra tilt) that peaks while the tip is alongside and dies
+           away with the arrow. The wave reaches every letter too,
+           strongest on the path. */
+        function targetFor(letter, tipS, waveScale) {
+          var act = smooth01((tipS - letter.s + 110) / 220);
+          var ds = (tipS - letter.s) / 135;
+          var wave = Math.exp(-ds * ds) * waveScale;
+          var push = letter.push * act + (10 + 18 * letter.gauss) * wave;
+          var drag = (5 + 10 * letter.gauss) * wave;
+          return {
+            x: NX * letter.sign * push + UX * drag +
+               letter.radX * act + letter.spreadX * act,
+            y: NY * letter.sign * push + UY * drag + letter.radY * act,
+            rot: letter.sign * ((0.6 + 1.4 * letter.gauss) * act +
+                                (0.8 + 2.6 * letter.gauss) * wave)
+          };
+        }
+
+        function applyTransform(item) {
+          item.el.setAttribute("transform",
+            "translate(" + item.px.toFixed(1) + " " + item.py.toFixed(1) +
+            ") rotate(" + item.rot.toFixed(2) + " " +
+            item.cx.toFixed(1) + " " + item.cy.toFixed(1) + ")");
+        }
+
+        /* One spring step per letter. Slightly underdamped, so
+           letters overshoot a touch and settle instead of sliding
+           to a stop. */
+        function updateLetters(letters, tipS, waveScale, dt) {
+          for (var i = 0; i < letters.length; i++) {
+            var letter = letters[i];
+            var t = targetFor(letter, tipS, waveScale);
+            letter.vx += ((t.x - letter.px) * 95 - letter.vx * 11.5) * dt;
+            letter.vy += ((t.y - letter.py) * 95 - letter.vy * 11.5) * dt;
+            letter.vrot += ((t.rot - letter.rot) * 80 - letter.vrot * 10) * dt;
+            letter.px += letter.vx * dt;
+            letter.py += letter.vy * dt;
+            letter.rot += letter.vrot * dt;
+            applyTransform(letter);
+          }
+        }
+
+        function typeWords(items) {
+          if (rafId !== null) cancelAnimationFrame(rafId);
+          arrowG.setAttribute("opacity", "0");
+          trailEl.setAttribute("opacity", "0");
+          wordsG.setAttribute("opacity", "1");
+          lettersG.setAttribute("opacity", "0");
+          burstRings.forEach(function (ring) { ring.setAttribute("opacity", "0"); });
+          var letters = [];
+          items.forEach(function (item) {
+            item.letters.forEach(function (letter) { letters.push(letter); });
+          });
+          if (reduced || !items.length) {
+            /* Final state only: letters spread wide, arrow gone. */
+            wordsG.setAttribute("opacity", "0");
+            lettersG.setAttribute("opacity", "1");
+            letters.forEach(function (letter) {
+              var t = targetFor(letter, TIP_END_S + 1000, 0);
+              letter.px = t.x; letter.py = t.y; letter.rot = t.rot;
+              applyTransform(letter);
+            });
+            return;
+          }
+          var rightCount = 0;
+          while (rightCount < items.length && items[rightCount].right) rightCount++;
+          var leftCount = items.length - rightCount;
+          var rightMs = TOTAL_MS * rightCount / items.length;
+          var offsets = items.map(function (item, i) {
+            if (i < rightCount) {
+              return rightCount > 1
+                ? i * (rightMs - WORD_MS) / (rightCount - 1) : 0;
+            }
+            var j = i - rightCount;
+            return rightMs + (leftCount > 1
+              ? j * (TOTAL_MS - rightMs - WORD_MS) / (leftCount - 1) : 0);
+          });
+          var arrowStart = TOTAL_MS + ARROW_DELAY_MS;
+          var sequenceMs = arrowStart + ARROW_MS + SETTLE_MS;
+          var crossedAt = [null, null];
+          var swapped = false;
+          var lastNow = null;
+          var startTime = performance.now();
+          function frame(now) {
+            var elapsed = now - startTime;
+            for (var i = 0; i < items.length; i++) {
+              var item = items[i];
+              var start = startTime + offsets[i];
+              var count = now < start ? 0
+                : Math.min(item.parts.length,
+                    Math.floor((now - start) / WORD_MS * item.parts.length) + 1);
+              if (count !== item.shown) {
+                item.shown = count;
+                item.el.textContent = item.parts.slice(0, count).join("");
+              }
+            }
+
+            if (elapsed >= arrowStart) {
+              var dt = lastNow === null ? 0.016
+                : Math.min(0.033, (now - lastNow) / 1000);
+              var p = Math.min(1, (elapsed - arrowStart) / ARROW_MS);
+              /* Streaks in fast, pushes a little slower through the
+                 heart, then speeds out the other side. */
+              var eased = p + 0.055 * Math.sin(p * 2 * Math.PI);
+              var tipS = TIP_START_S + (TIP_END_S - TIP_START_S) * eased;
+              placeArrow(tipS);
+              for (var c = 0; c < 2; c++) {
+                if (crossedAt[c] === null && tipS >= CROSS_S[c]) crossedAt[c] = now;
+              }
+              /* The moment the tip reaches the far side of the heart
+                 the arrow starts to disappear, dissolving over the
+                 next 300ms as it flies out, tail and all. */
+              var fade = crossedAt[1] === null ? 1
+                : 1 - smooth01((now - crossedAt[1]) / 300);
+              arrowG.setAttribute("opacity", fade.toFixed(3));
+              trailEl.setAttribute("opacity", (0.55 * fade).toFixed(3));
+              /* Just before the tip reaches the heart, swap each
+                 whole word for its individual letters, so from here
+                 on it is the letters that move. */
+              if (!swapped && tipS >= CROSS_S[0] - 140) {
+                swapped = true;
+                wordsG.setAttribute("opacity", "0");
+                lettersG.setAttribute("opacity", "1");
+              }
+              /* The bow wave fades with the arrow; the lasting spread
+                 stays, and the springs keep settling after it is gone. */
+              if (swapped) updateLetters(letters, tipS, fade, dt);
+              for (var b = 0; b < 2; b++) {
+                if (crossedAt[b] !== null) {
+                  var age = (now - crossedAt[b]) / 700;
+                  if (age < 1) {
+                    burstRings[b].setAttribute("r", (6 + 42 * age).toFixed(1));
+                    burstRings[b].setAttribute("opacity", (0.85 * (1 - age)).toFixed(2));
+                  } else {
+                    burstRings[b].setAttribute("opacity", "0");
+                  }
+                }
+              }
+            }
+            lastNow = now;
+            rafId = elapsed < sequenceMs ? requestAnimationFrame(frame) : null;
+          }
+          rafId = requestAnimationFrame(frame);
+        }
+
+        function formHeart() {
+          typeWords(buildWords());
+        }
+
+        heartWrap.addEventListener("click", formHeart);
+        heartWrap.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); formHeart(); }
+        });
+        document.getElementById("replayBtn").addEventListener("click", formHeart);
+
+        /* Tiny glowing hearts raining down the background. They fall
+           from the top of the screen across the whole width, passing
+           behind the main heart as well — the canvas sits under the
+           stage, so they show through the gaps in the lettering. */
+        var bgCanvas = document.getElementById("bgHearts");
+        var bgCtx = bgCanvas.getContext("2d");
+        var bgW = 0, bgH = 0, bgParticles = [];
+
+        /* One pre-rendered glowing heart per pink shade, drawn as a
+           sprite so a hundred of them stay cheap. */
+        function makeHeartSprite(color) {
+          var c = document.createElement("canvas");
+          c.width = c.height = 56;
+          var g = c.getContext("2d");
+          g.translate(28, 28);
+          g.beginPath();
+          g.moveTo(0, 11);
+          g.bezierCurveTo(-3, 6, -12, 0, -12, -6);
+          g.bezierCurveTo(-12, -11, -8, -14, -4.5, -14);
+          g.bezierCurveTo(-2, -14, 0, -12.5, 0, -10.5);
+          g.bezierCurveTo(0, -12.5, 2, -14, 4.5, -14);
+          g.bezierCurveTo(8, -14, 12, -11, 12, -6);
+          g.bezierCurveTo(12, 0, 3, 6, 0, 11);
+          g.closePath();
+          g.shadowColor = color;
+          g.shadowBlur = 13;
+          g.fillStyle = color;
+          g.fill();
+          g.fill();
+          g.shadowBlur = 0;
+          g.fillStyle = "rgba(255, 240, 246, 0.55)";
+          g.beginPath();
+          g.arc(-4, -7, 2.2, 0, Math.PI * 2);
+          g.fill();
+          return c;
+        }
+        var bgSprites = ["#ff5da2", "#ff8fbf", "#ffb3d1", "#ff2d87"].map(makeHeartSprite);
+
+        function newBgParticle(scatter) {
+          return {
+            x: Math.random() * bgW,
+            y: scatter ? Math.random() * bgH : -16 - Math.random() * 40,
+            speed: 20 + Math.random() * 36,
+            size: 13 + Math.random() * 11,
+            sprite: bgSprites[(Math.random() * bgSprites.length) | 0],
+            phase: Math.random() * Math.PI * 2,
+            sway: 4 + Math.random() * 7,
+            swayFreq: 0.5 + Math.random() * 0.9,
+            alpha: 0.4 + Math.random() * 0.55,
+            fade: scatter ? 1 : 0
+          };
+        }
+
+        function drawBg(now, dt, still) {
+          bgCtx.clearRect(0, 0, bgW, bgH);
+          var t = now / 1000;
+          for (var i = 0; i < bgParticles.length; i++) {
+            var p = bgParticles[i];
+            if (!still) {
+              p.x += Math.cos(t * p.swayFreq + p.phase) * p.sway * dt;
+              p.y += p.speed * dt;
+              p.fade = Math.min(1, p.fade + dt / 0.9);
+              if (p.y > bgH + 18 || p.x < -24 || p.x > bgW + 24) {
+                Object.assign(p, newBgParticle(false));
+                continue;
+              }
+            }
+            var twinkle = still ? 1 : 0.78 + 0.22 * Math.sin(t * 2.1 + p.phase * 3);
+            bgCtx.globalAlpha = p.alpha * p.fade * twinkle;
+            bgCtx.drawImage(p.sprite, p.x - p.size / 2, p.y - p.size / 2,
+                            p.size, p.size);
+          }
+          bgCtx.globalAlpha = 1;
+        }
+
+        function resizeBg() {
+          var dpr = Math.min(2, window.devicePixelRatio || 1);
+          bgW = window.innerWidth;
+          bgH = window.innerHeight;
+          bgCanvas.width = Math.round(bgW * dpr);
+          bgCanvas.height = Math.round(bgH * dpr);
+          bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          var target = Math.max(42, Math.min(105, Math.round(bgW * bgH / 15000)));
+          while (bgParticles.length < target) bgParticles.push(newBgParticle(true));
+          if (bgParticles.length > target) bgParticles.length = target;
+          bgParticles.forEach(function (p) {
+            p.x = Math.min(Math.max(p.x, 4), bgW - 4);
+          });
+          if (reduced) drawBg(0, 0, true);
+        }
+
+        var bgLast = null;
+        function bgFrame(now) {
+          var dt = bgLast === null ? 0.016
+            : Math.min(0.05, (now - bgLast) / 1000);
+          bgLast = now;
+          drawBg(now, dt, false);
+          requestAnimationFrame(bgFrame);
+        }
+
+        window.addEventListener("resize", resizeBg);
+        resizeBg();
+        if (!reduced) requestAnimationFrame(bgFrame);
+
+        formHeart();
+      })();
+    </script>
+  </body>
+</html>
